@@ -1,6 +1,7 @@
 const proxy = process.env.API_PROXY;
 
 const MAX_HOPS = 5;
+const MAX_ATTEMPTS = 3;
 const BROWSER_UA =
   "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/114.0.0.0 Safari/537.36";
 
@@ -15,6 +16,20 @@ function matchPostUrl(text: string) {
   return { username: match[1] as string | undefined, post: match[2] };
 }
 
+// Threads rate-limits (429) per exit IP, and the rotating proxy only switches IP on a new
+// connection. Bun would otherwise reuse one connection, pinning every lookup to a throttled IP.
+async function fetchOnFreshIp(
+  url: string,
+  init: RequestInit,
+  attemptsLeft = MAX_ATTEMPTS
+): Promise<Response> {
+  const res = await fetch(url, { ...init, proxy, keepalive: false });
+  if (res.status == 429 && attemptsLeft > 1) {
+    return fetchOnFreshIp(url, init, attemptsLeft - 1);
+  }
+  return res;
+}
+
 async function resolveShare(share: string) {
   const shareUrl = `https://www.threads.com/share/${share}/`;
 
@@ -24,10 +39,7 @@ async function resolveShare(share: string) {
   // relative Location headers, so resolve and follow each hop.
   let url = shareUrl;
   for (let hop = 0; hop < MAX_HOPS; hop++) {
-    const res = await fetch(url, {
-      redirect: "manual",
-      proxy,
-    });
+    const res = await fetchOnFreshIp(url, { redirect: "manual" });
     const location = res.headers.get("location");
     if (!location) {
       console.log(
@@ -46,9 +58,8 @@ async function resolveShare(share: string) {
   // browser, following redirects, and look for the post URL in the final
   // URL or in the page HTML (og:url / canonical / embedded JSON).
   try {
-    const res = await fetch(shareUrl, {
+    const res = await fetchOnFreshIp(shareUrl, {
       redirect: "follow",
-      proxy,
       headers: { "User-Agent": BROWSER_UA },
     });
     const fromFinalUrl = matchPostUrl(res.url);

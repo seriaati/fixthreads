@@ -1,7 +1,8 @@
 import fetch from "node-fetch";
 import { login, refreshToken } from "./igLogin";
+import { Cache, LOOKUP_TTL } from "../cache";
 
-async function findUser({
+async function fetchUser({
   username,
   userAgent,
 }: {
@@ -127,6 +128,29 @@ async function findUser({
   };
 
   return returnJson;
+}
+
+const users = new Cache<Exclude<Awaited<ReturnType<typeof fetchUser>>, false>>(
+  LOOKUP_TTL,
+  5000
+);
+
+async function findUser({
+  username,
+  userAgent,
+}: {
+  username: string;
+  userAgent: string;
+}) {
+  let data = users.get(username);
+  if (!data) {
+    const fetched = await fetchUser({ username, userAgent });
+    if (!fetched) return false;
+    users.set(username, fetched);
+    data = fetched;
+  }
+  // A copy, because renderSeo overwrites fields of the object it renders
+  return { ...data, userAgent };
 }
 
 export default findUser;

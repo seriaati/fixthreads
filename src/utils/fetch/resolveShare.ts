@@ -1,3 +1,5 @@
+import { Cache } from "../cache";
+
 const proxy = process.env.API_PROXY;
 
 const MAX_HOPS = 5;
@@ -30,7 +32,7 @@ async function fetchOnFreshIp(
   return res;
 }
 
-async function resolveShare(share: string) {
+async function lookUpShare(share: string) {
   const shareUrl = `https://www.threads.com/share/${share}/`;
 
   // Threads sends a 302 to the canonical post URL for non-browser user
@@ -74,6 +76,20 @@ async function resolveShare(share: string) {
   }
 
   return null;
+}
+
+// A share code always points to the same post, so entries never expire; the cap only bounds memory
+const resolvedShares = new Cache<NonNullable<ReturnType<typeof matchPostUrl>>>(
+  Infinity,
+  10000
+);
+
+async function resolveShare(share: string) {
+  const cached = resolvedShares.get(share);
+  if (cached) return cached;
+  const found = await lookUpShare(share);
+  if (found) resolvedShares.set(share, found);
+  return found;
 }
 
 export default resolveShare;

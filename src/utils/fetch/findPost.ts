@@ -1,5 +1,6 @@
 import findPostLoggedIn from "./findPostLoggedIn";
 import findPostEmbed from "./findPostEmbed";
+import { Cache, LOOKUP_TTL } from "../cache";
 
 const proxy = process.env.API_PROXY;
 
@@ -28,7 +29,7 @@ function hasPost(json: any): boolean {
   return json?.data?.data?.edges?.length > 0;
 }
 
-async function findPost({
+async function fetchPost({
   post,
   userAgent,
 }: {
@@ -331,6 +332,29 @@ async function findPost({
   };
 
   return returnJson;
+}
+
+const posts = new Cache<Exclude<Awaited<ReturnType<typeof fetchPost>>, false>>(
+  LOOKUP_TTL,
+  5000
+);
+
+async function findPost({
+  post,
+  userAgent,
+}: {
+  post: string;
+  userAgent: string;
+}) {
+  let data = posts.get(post);
+  if (!data) {
+    const fetched = await fetchPost({ post, userAgent });
+    if (!fetched) return false;
+    posts.set(post, fetched);
+    data = fetched;
+  }
+  // A copy, because renderSeo overwrites fields of the object it renders
+  return { ...data, userAgent };
 }
 
 export default findPost;

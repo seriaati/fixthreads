@@ -1,8 +1,7 @@
 import findPostLoggedIn from "./findPostLoggedIn";
 import findPostEmbed from "./findPostEmbed";
+import fetchOnFreshIp from "./fetchOnFreshIp";
 import { Cache, LOOKUP_TTL } from "../cache";
-
-const proxy = process.env.API_PROXY;
 
 /* Ordered list of a post's own media (carousel items, single video or single image),
    falling back to the link preview card's image for link-only posts */
@@ -62,7 +61,7 @@ async function fetchPost({
   }
 
   let finalFormBody = formBody.join("&");
-  let fetchThreadsAPI = await fetch(`https://www.threads.com/api/graphql`, {
+  let fetchThreadsAPI = await fetchOnFreshIp(`https://www.threads.com/api/graphql`, {
     method: "POST",
     headers: {
       "Sec-Fetch-Mode": "cors",
@@ -74,7 +73,6 @@ async function fetchPost({
       "Content-Type": "application/x-www-form-urlencoded",
     },
     body: finalFormBody,
-    proxy,
   });
   let fetchThreadsAPIJson: any = await fetchThreadsAPI.json();
 

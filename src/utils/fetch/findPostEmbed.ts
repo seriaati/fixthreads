@@ -2,7 +2,7 @@
    server-rendered HTML served to logged-out viewers. The result mimics the GraphQL response
    so findPost maps both sources the same way. */
 
-const proxy = process.env.API_PROXY;
+import fetchOnFreshIp from "./fetchOnFreshIp";
 
 const ENTITIES: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"' };
 // HTMLRewriter hands back text and attribute values with entities still encoded
@@ -89,7 +89,7 @@ function toGraphQLPost(p: EmbedPost, code?: string): any {
 }
 
 async function findPostEmbed(post: string) {
-  const res = await fetch(`https://www.threads.com/t/${post}/embed/`, {
+  const res = await fetchOnFreshIp(`https://www.threads.com/t/${post}/embed/`, {
     headers: {
       // Without both Sec-Fetch headers Threads serves the logged-out app shell instead of the embed
       "Sec-Fetch-Dest": "iframe",
@@ -97,7 +97,6 @@ async function findPostEmbed(post: string) {
       "User-Agent":
         "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36",
     },
-    proxy,
   });
 
   // The embed lists the replied-to post (if any) and then the post itself; a quoted post nests inside
